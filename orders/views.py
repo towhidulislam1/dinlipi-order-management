@@ -1,12 +1,13 @@
 """JSON API used by the screens. Each change returns the fresh data."""
-import json
 from functools import wraps
+import json
+import logging
 from pathlib import Path
 
 from django.conf import settings
 from django.contrib.auth import authenticate, login, logout
-from django.core.exceptions import ValidationError
-from django.db import IntegrityError
+from django.core.exceptions import ImproperlyConfigured, ValidationError
+from django.db import DatabaseError, IntegrityError
 from django.http import FileResponse, Http404, JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
@@ -17,13 +18,27 @@ from . import services
 from .seed import seed_demo
 from .serializers import build_state
 
+logger = logging.getLogger(__name__)
+
 # নিরাপত্তা: শুধু PDF আর ছবি ব্রাউজারে সরাসরি খোলে, বাকি সব ফাইল download হয়।
-INLINE_TYPES = {".pdf": "application/pdf", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg"}
+INLINE_TYPES = {
+    ".pdf": "application/pdf",
+    ".png": "image/png",
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+}
 
 
 # সব error একই ফরম্যাটে {"error": ...} হিসেবে ফ্রন্টএন্ডে যায়।
 def error(message, status=400):
     return JsonResponse({"error": message}, status=status)
+
+
+def _validation_message(exc, fallback="Invalid request."):
+    messages = getattr(exc, "messages", None)
+    if messages:
+        return messages[0]
+    return str(exc) or fallback
 
 
 # সব API-র সাধারণ নিয়ম:
@@ -41,13 +56,18 @@ def api(*methods):
             try:
                 message = view(request, *args, **kwargs)
             except ValidationError as exc:
-                return error(exc.messages[0])
+                return error(_validation_message(exc))
             except Http404:
                 return error("This record no longer exists. Refresh the page.", 404)
             except IntegrityError:
                 return error("That would create a duplicate record.")
+            try:
+                state_data = build_state()
+            except Exception:
+                logger.exception("build_state() failed in %s", view.__name__)
+                return error("Saved, but failed to refresh workspace data.", 500)
             extra = message if isinstance(message, dict) else {"message": message}
-            return JsonResponse({"state": build_state(), **extra})
+            return JsonResponse({"state": state_data, **extra})
         return wrapper
     return decorate
 
@@ -55,7 +75,8 @@ def api(*methods):
 # ডাটা JSON হোক বা ফাইলসহ form হোক, দুটোকেই dictionary বানানো হয়।
 def body(request):
     """Request data as a dict, whether sent as JSON or as a form with files."""
-    if request.content_type == "application/json":
+    content_type = (request.content_type or "").split(";")[0].strip().lower()
+    if content_type == "application/json":
         try:
             data = json.loads(request.body or b"{}")
         except (ValueError, UnicodeDecodeError):
@@ -90,7 +111,12 @@ def index(request):
 def me(request):
     if not request.user.is_authenticated:
         return JsonResponse({"user": None})
-    return JsonResponse({"user": who(request.user), "state": build_state()})
+    try:
+        state_data = build_state()
+    except Exception:
+        logger.exception("build_state() failed in me() for user %s", request.user.get_username())
+        return error("Failed to load workspace data.", 500)
+    return JsonResponse({"user": who(request.user), "state": state_data})
 
 
 # লগইন: user name ও password Django authentication দিয়ে যাচাই হয়। ভুল হলে 401।
@@ -100,16 +126,38 @@ def sign_in(request):
     try:
         data = body(request)
     except ValidationError as exc:
-        return error(exc.messages[0])
-    user = authenticate(request, username=str(data.get("username", "")).strip(),
-                        password=str(data.get("password", "")))
+        return error(_validation_message(exc, "The request could not be read."))
+
+    username = str(data.get("username", "")).strip()
+    password = str(data.get("password", ""))
+    if not username or not password:
+        return error("User name and password are required.", 400)
+
+    try:
+        user = authenticate(request, username=username, password=password)
+    except (DatabaseError, ImproperlyConfigured):
+        logger.exception("Authentication failed during API login")
+        return error("Could not verify credentials.", 500)
     if user is None:
         return error("Wrong user name or password.", 401)
-    login(request, user)
-    return JsonResponse({"user": who(user), "state": build_state()})
+
+    try:
+        login(request, user)
+    except (DatabaseError, ImproperlyConfigured, ValueError):
+        logger.exception("Session login failed")
+        return error("Could not start session.", 500)
+
+    try:
+        state_data = build_state()
+    except Exception:
+        logger.exception("build_state() failed after login for user %s", username)
+        return error("Signed in, but failed to load workspace data.", 500)
+
+    return JsonResponse({"user": who(user), "state": state_data})
 
 
 # লগআউট: session শেষ করে।
+@csrf_protect
 @require_POST
 def sign_out(request):
     logout(request)
@@ -250,16 +298,23 @@ def production(request, style_id):
         return "Entries removed"
     entry = services.add_production(style, data, who(request.user))
     unassigned = entry.pay_lines.filter(employee=None).exists()
-    return ("Output recorded. Some operations have no worker on this date"
-            if unassigned else "Output recorded")
+    return (
+        "Output recorded. Some operations have no worker on this date"
+        if unassigned
+        else "Output recorded"
+    )
 
 
 # ---------------------------------------------------------------- documents
 # style-এ ফাইল upload (প্রতিটা সর্বোচ্চ 10 MB); docs status Not Started থেকে In Progress হয়।
 @api("POST")
 def document_upload(request, style_id):
-    n = services.upload_documents(get_style(style_id), request.POST.get("category"),
-                                  request.FILES.getlist("files"), who(request.user))
+    n = services.upload_documents(
+        get_style(style_id),
+        request.POST.get("category"),
+        request.FILES.getlist("files"),
+        who(request.user),
+    )
     return f"{n} file(s) uploaded"
 
 
@@ -279,9 +334,13 @@ def _send_file(request, doc):
         raise Http404("No file")
     kind = INLINE_TYPES.get(Path(doc.name).suffix.lower())
     inline = kind is not None and request.GET.get("download") != "1"
-    # Only PDF and images open in the browser; everything else is downloaded.
-    response = FileResponse(doc.file.open("rb"), as_attachment=not inline, filename=doc.name,
-                            content_type=kind or "application/octet-stream")
+    file_handle = doc.file.open("rb")
+    response = FileResponse(
+        file_handle,
+        as_attachment=not inline,
+        filename=doc.name,
+        content_type=kind or "application/octet-stream",
+    )
     response["X-Content-Type-Options"] = "nosniff"
     return response
 
@@ -321,6 +380,11 @@ def entry_detail(request, entry_id):
     if request.method == "DELETE":
         services.delete_entry(entry)
         return "Entry deleted"
-    services.save_entry(entry.order, body(request), request.FILES.getlist("docs"),
-                        request.POST.getlist("rmdoc"), entry)
+    services.save_entry(
+        entry.order,
+        body(request),
+        request.FILES.getlist("docs"),
+        request.POST.getlist("rmdoc"),
+        entry,
+    )
     return "Entry saved"

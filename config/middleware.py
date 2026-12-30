@@ -15,15 +15,19 @@ class SeparateAdminSessionMiddleware:
             return self.get_response(request)
 
         name = settings.SESSION_COOKIE_NAME
-        admin_key = request.COOKIES.pop(ADMIN_COOKIE, None)
-        request.COOKIES.pop(name, None)
+        cookies = request.COOKIES.copy()
+        admin_key = cookies.pop(ADMIN_COOKIE, None)
+        cookies.pop(name, None)
         if admin_key:
-            request.COOKIES[name] = admin_key
+            cookies[name] = admin_key
+        request.COOKIES = cookies
 
         response = self.get_response(request)
 
-        if name in response.cookies:
-            morsel = response.cookies.pop(name)
-            response.cookies[ADMIN_COOKIE] = morsel.value
-            response.cookies[ADMIN_COOKIE].update(morsel)
+        session_cookie = response.cookies.pop(name, None)
+        if session_cookie is not None:
+            response.cookies[ADMIN_COOKIE] = session_cookie.value
+            admin_cookie = response.cookies[ADMIN_COOKIE]
+            for attribute, value in session_cookie.items():
+                admin_cookie[attribute] = value
         return response
