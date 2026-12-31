@@ -109,9 +109,9 @@ table.t td{padding:7px 10px;border-bottom:1px solid var(--bd);vertical-align:mid
 table.t tbody tr:hover td{background:#FAFCFC}
 table.t td.num,table.t th.num{text-align:right;font-variant-numeric:tabular-nums}
 table.t td.dim{color:var(--dim)}
-table.t th,table.t td{border:1px solid #000}
+table.t th,table.t td{border:0;border-bottom:1px solid var(--bd)}
 table.t tfoot td{font-weight:800;background:var(--alt);font-size:var(--h)}
-tr.grp td{background:var(--sec)!important;border-bottom:1px solid #000;padding:7px 10px}
+tr.grp td{background:var(--sec)!important;border-bottom:1px solid var(--bd);padding:7px 10px}
 tr.grp .gt{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 tr.grp .gt a{font-weight:800;color:var(--pri);font-size:var(--h)}
 tr.grp .gt span{color:var(--dim)}
