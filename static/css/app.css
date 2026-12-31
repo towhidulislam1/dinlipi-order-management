@@ -230,3 +230,13 @@ table.t tbody tr:hover td{background:#EAF4F7}
 .ph h1{padding-left:0}.ph h1::before,.card>.hd h3::before{display:none}.card>.hd h3{margin:0}.card>.hd{background:#fff}.card{box-shadow:none}
 .btn{min-height:32px}.btn.sm{min-height:28px}.in{min-height:32px}
 .po{border:1px solid var(--bd);border-radius:8px;margin-bottom:14px;overflow:hidden}.pohd{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;background:var(--sec);padding:8px 12px;border-bottom:1px solid var(--bd)}.pot b{font-size:var(--h);color:var(--pri)}.pot span{margin-left:14px;color:var(--dim)}.pot span b{color:var(--ink,#1F2D33)}.po .scroll{margin:0}.po table.t{margin:0}
+
+/* ---------- roomier spacing ---------- */
+table.t th,table.t td{padding:11px 12px}
+.card{border-radius:12px;box-shadow:0 2px 10px rgba(18,49,58,.06)}
+.card>.bd{padding:18px}
+/* keep names readable in the operations table */
+.in[data-k="op"]{min-width:160px}
+select.in[data-k="m"]{min-width:94px}
+/* phones: tables scroll sideways instead of breaking codes and dates */
+@media(max-width:600px){table.t td:not(.dim){white-space:nowrap}}
