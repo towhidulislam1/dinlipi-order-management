@@ -11,7 +11,7 @@
 --wip:#A97410;--wip-bg:#FEF8EC;--wip-bd:#F5E4BE;
 --no:#5C7580;--no-bg:#F2F6F7;--no-bd:#E1E8EA;
 --bad:#C23B3B;--bad-bg:#FDF2F2;
---h:12px;--d:11px}
+--h:14px;--d:13px}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;background:var(--page);color:var(--ink);font:400 var(--d)/1.5 'Mulish',system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
