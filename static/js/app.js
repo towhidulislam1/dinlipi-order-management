@@ -127,7 +127,7 @@ function dashCards(){
 }
 function vDash(){
   return `<div class="ph"><div><h1>Dashboard</h1><p>All running orders and the progress of each style.</p></div>
-    <div class="acts"><button class="btn gh" onclick="location.hash='orders'">View order list</button><button class="btn" data-neworder>+ New Order</button></div></div>
+    <div class="acts"><button class="btn gh" onclick="location.hash='orders'">View order list</button><button class="btn gh" data-import>Import Excel</button><button class="btn" data-neworder>+ New Order</button></div></div>
   ${dashCards()}
   <div class="card"><div class="bd">
     <div class="tools"><input class="in search" id="fq" placeholder="Search order, buyer or style" value="${esc(F.q)}">
@@ -144,7 +144,7 @@ function vOrders(){
     <td>${fdate(o.ship)}${o.state!=='Shipped'&&d<0?' <span class="st" style="color:var(--bad);background:var(--bad-bg);border-color:#F2C6C6">Late</span>':''}</td><td class="num">${ss.length}</td><td class="num">${n0(q)}</td>
     <td>${pill(o.state==='Shipped'?'cp':o.state==='New'?'ns':'ip').replace(/Completed|Not Started|In Progress/,o.state)}</td>
     <td><button class="btn sm gh" onclick="location.hash='order-${o.id}'">Open</button> <button class="btn sm gh" onclick="location.hash='accounting-${o.id}'">Accounting</button> <button class="btn sm lk" data-editorder="${o.id}">Edit</button></td></tr>`}).join('');
-  return `<div class="ph"><div><h1>Orders</h1><p>Open an order to see its styles.</p></div><div class="acts"><button class="btn" data-neworder>+ New Order</button></div></div>
+  return `<div class="ph"><div><h1>Orders</h1><p>Open an order to see its styles.</p></div><div class="acts"><button class="btn gh" data-import>Import Excel</button><button class="btn" data-neworder>+ New Order</button></div></div>
   <div class="card"><div class="bd"><div class="tools"><input class="in search" id="fq" placeholder="Search order or buyer" value="${esc(F.q)}">
     <select class="in" id="fb"><option value="">All buyers</option>${buyerOpts()}</select><select class="in" id="fs"><option value="">All order states</option>${stateOpts()}</select></div>
   <div class="scroll"><table class="t"><thead><tr><th>SL</th><th>Order</th><th>Buyer</th><th>Ship date</th><th class="num">Styles</th><th class="num">Qty (pcs)</th><th>State</th><th>Actions</th></tr></thead>
@@ -388,6 +388,25 @@ function modal(title,body,okText,onOk){
 }
 const closeModal=()=>$('#modal').innerHTML='';
 const fld=(n,l,v='',t='text',x='')=>`<label class="f">${l}<input class="in" name="${n}" type="${t}" value="${esc(v)}" ${x}></label>`;
+function importForm(){
+  let checked=false;
+  modal('Import from Excel',`<p class="note" style="margin:0 0 12px">1. <a href="/api/import/template/" download><b>Download the template</b></a> and type your data in it.<br>2. Choose the file and click <b>Check file</b>. Nothing is saved yet.<br>3. If there is no error, click <b>Confirm import</b>.</p>
+    <label class="f">Excel file (.xlsx)<input class="in" type="file" name="file" accept=".xlsx" required></label><div id="imp" style="margin-top:12px"></div>`,'Check file',async fd=>{
+    const button=$('#mf .ft .btn:not(.gh)');
+    if(checked)fd.append('commit','1');
+    const out=await api('/api/import/','POST',fd);
+    if(!out)return false;
+    if(out.saved){route();return}
+    const c=out.counts,box=$('#imp');
+    checked=!out.errors.length;
+    box.innerHTML=checked
+      ?`<p><b style="color:var(--ok)">File is ready.</b> ${c.orders} orders, ${c.styles} styles, ${c.po_lines} PO lines will be added.</p>`
+      :`<p><b style="color:var(--bad)">Nothing was saved. Fix these rows and choose the file again.</b></p><ul>${out.errors.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`;
+    button.textContent=checked?'Confirm import':'Check file';
+    return false;
+  });
+  $('#mf input[type=file]').onchange=()=>{checked=false;$('#imp').innerHTML='';$('#mf .ft .btn:not(.gh)').textContent='Check file'};
+}
 function orderForm(o){
   const isNew=!o;o=o||{ref:DB.nextRef,buyer:'',season:'SS-27',merch:'Tanvir Ahmed',date:today(),ship:'',currency:'USD',pay:'LC at sight',state:'New',remarks:''};
   const buyers=[...new Set(DB.orders.map(x=>x.buyer))];
@@ -444,6 +463,7 @@ document.addEventListener('click',e=>{
   if('close' in d){if(e.target===t)closeModal();return}
   if(d.open){const [sid,m]=d.open.split('-');go('style-'+sid+'-'+m)}
   else if(d.addstyle)styleForm(d.addstyle);
+  else if('import' in d)importForm();
   else if('neworder' in d)orderForm();
   else if(d.editorder)orderForm(ord(d.editorder));
   else if('accadd' in d)accForm(location.hash.slice(1).split('-')[1],null,d.accadd);
