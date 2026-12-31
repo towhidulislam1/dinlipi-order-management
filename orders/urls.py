@@ -9,6 +9,8 @@ urlpatterns = [
     path("api/logout/", v.sign_out),
     path("api/state/", v.state),
     path("api/reset/", v.reset_demo),
+    path("api/import/", v.import_excel),
+    path("api/import/template/", v.import_template),
     path("api/orders/", v.order_create),
     path("api/orders/<int:order_id>/", v.order_update),
     path("api/orders/<int:order_id>/styles/", v.style_create),

@@ -28,3 +28,5 @@ A refused one returns `{error}` with status 400, 401 or 404.
 | POST | `/api/styles/<id>/documents/` | Upload files |
 | DELETE | `/api/documents/<id>/` | Delete file |
 | GET | `/files/style/<id>/`, `/files/entry/<id>/` | Open or download a file |
+| GET | `/api/import/template/` | Download the Excel template |
+| POST | `/api/import/` | Check an Excel file; `commit=1` saves it (all rows or nothing) |

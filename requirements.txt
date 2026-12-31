@@ -1,5 +1,6 @@
 Django>=5.2,<6.0
 tzdata
+openpyxl>=3.1,<4.0
 django-jazzmin>=4.4,<5
 gunicorn>=27.0,<28.0
 whitenoise>=6.12,<7.0

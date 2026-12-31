@@ -8,13 +8,13 @@ from django.conf import settings
 from django.contrib.auth import authenticate, login, logout
 from django.core.exceptions import ImproperlyConfigured, ValidationError
 from django.db import DatabaseError, IntegrityError
-from django.http import FileResponse, Http404, JsonResponse
+from django.http import FileResponse, Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from . import models as m
-from . import services
+from . import excel_import, services
 from .seed import seed_demo
 from .serializers import build_state
 
@@ -390,3 +390,28 @@ def entry_detail(request, entry_id):
         entry,
     )
     return "Entry saved"
+
+
+# ---------------------------------------------------------------- Excel import
+@require_GET
+def import_template(request):
+    if not request.user.is_authenticated:
+        return error("Please sign in again.", 401)
+    response = HttpResponse(content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    response["Content-Disposition"] = 'attachment; filename="dinlipi-import-template.xlsx"'
+    excel_import.build_template().save(response)
+    return response
+
+
+@api("POST")
+def import_excel(request):
+    upload = request.FILES.get("file")
+    if upload is None:
+        raise ValidationError("Choose an Excel file.")
+    commit = request.POST.get("commit") == "1"
+    counts, errors = excel_import.run_import(upload, commit)
+    result = {"counts": counts, "errors": errors[:50], "saved": commit and not errors}
+    if result["saved"]:
+        result["message"] = (f"Imported {counts['orders']} orders, {counts['styles']} styles, "
+                             f"{counts['po_lines']} PO lines")
+    return result
