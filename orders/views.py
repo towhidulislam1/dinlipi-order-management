@@ -327,9 +327,11 @@ def document_delete(request, doc_id):
 
 # নিরাপত্তা: ফাইল শুধু লগইন করা user পাবে।
 # PDF ও ছবি ছাড়া অন্য ফাইল ব্রাউজারে খোলে না, download হয়।
-def _send_file(request, doc):
+def _send_file(request, model, doc_id):
+    # Check the login first, so a signed-out visitor cannot learn which files exist.
     if not request.user.is_authenticated:
         return error("Please sign in again.", 401)
+    doc = get_object_or_404(model, pk=doc_id)
     if not doc.file or not doc.file.storage.exists(doc.file.name):
         raise Http404("No file")
     kind = INLINE_TYPES.get(Path(doc.name).suffix.lower())
@@ -348,13 +350,13 @@ def _send_file(request, doc):
 # style document খোলা বা download।
 @require_GET
 def style_file(request, doc_id):
-    return _send_file(request, get_object_or_404(m.StyleDocument, pk=doc_id))
+    return _send_file(request, m.StyleDocument, doc_id)
 
 
 # accounting voucher বা invoice খোলা বা download।
 @require_GET
 def entry_file(request, doc_id):
-    return _send_file(request, get_object_or_404(m.EntryDocument, pk=doc_id))
+    return _send_file(request, m.EntryDocument, doc_id)
 
 
 # ---------------------------------------------------------------- accounting
