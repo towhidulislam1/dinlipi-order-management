@@ -63,8 +63,8 @@ A request travels like this: screen (`static/js/app.js`) -> `views.py` -> `servi
 
 ## Database
 
-PostgreSQL, in `db.PostgreSQL3`, created on first run. Uploaded files go to `media/`. To back up,
-copy both. To start again, delete both and run the script again.
+SQLite by default (`db.sqlite3`, created on first run). Set the `DATABASE_URL` environment
+variable to use PostgreSQL. Uploaded files go to `media/`. Back up both the database and `media/`.
 
 ## Settings (environment variables)
 

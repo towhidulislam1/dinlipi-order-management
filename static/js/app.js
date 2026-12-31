@@ -118,9 +118,17 @@ const buyerOpts=()=>[...new Set(DB.orders.map(o=>o.buyer))].map(b=>`<option ${F.
 const stateOpts=()=>['New','Running','Shipped'].map(b=>`<option ${F.st===b?'selected':''}>${b}</option>`).join('');
 
 /* ---------- views ---------- */
+function dashCards(){
+  const card=(label,num,sub,cls='')=>`<div class="kpi ${cls}"><div class="l">${label}</div><div class="n">${num}</div><div class="s">${sub}</div></div>`;
+  const running=DB.orders.filter(o=>o.state==='Running').length;
+  const late=DB.orders.filter(o=>o.state!=='Shipped'&&days(o.ship)<0).length;
+  const qty=DB.styles.reduce((a,s)=>a+ +s.qty,0);
+  return `<div class="kpis">${card('Total orders',n0(DB.orders.length),'all buyers','hero')}${card('Running',n0(running),'orders in progress')}${card('Late',n0(late),'past ship date')}${card('Total quantity',n0(qty),n0(DB.styles.length)+' styles, pcs')}</div>`;
+}
 function vDash(){
   return `<div class="ph"><div><h1>Dashboard</h1><p>All running orders and the progress of each style.</p></div>
     <div class="acts"><button class="btn gh" onclick="location.hash='orders'">View order list</button><button class="btn" data-neworder>+ New Order</button></div></div>
+  ${dashCards()}
   <div class="card"><div class="bd">
     <div class="tools"><input class="in search" id="fq" placeholder="Search order, buyer or style" value="${esc(F.q)}">
       <select class="in" id="fb"><option value="">All buyers</option>${buyerOpts()}</select>
